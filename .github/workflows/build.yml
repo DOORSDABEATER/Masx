@@ -1,55 +1,54 @@
-name: Build DeS Christmas Weapons
+
+name: Build DeSChristmasWeapons
 
 on:
-  push:
-    branches: [ main, master ]
-  pull_request:
-    branches: [ main, master ]
   workflow_dispatch:
+  push:
+    branches: [main, master]
 
 permissions:
   contents: read
 
 jobs:
   build:
-    name: Build plugin JAR
     runs-on: ubuntu-latest
 
     steps:
-      - name: Check out source
+      - name: Checkout source
         uses: actions/checkout@v4
 
-      - name: Set up Java 25
-        uses: actions/setup-java@v4
+      - name: Extract merged source
+        run: |
+          if [ ! -f pom.xml ]; then
+            ZIP=$(find . -maxdepth 2 -name 'DeSChristmasWeapons-Merged-Source-with-build-workflow.zip' -print -quit)
+            if [ -z "$ZIP" ]; then
+              echo "Merged source ZIP not found!"
+              exit 1
+            fi
+            unzip -oq "$ZIP" -d .
+          fi
+
+          test -f pom.xml || {
+            echo "pom.xml missing after extraction!"
+            exit 1
+          }
+
+      - name: Setup Java 25
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '25'
-          cache: maven
 
-      - name: Prepare ModelEngine dependency
-        env:
-          MODELENGINE_JAR_BASE64: ${{ secrets.MODELENGINE_JAR_BASE64 }}
+      - name: Verify ModelEngine
         run: |
-          mkdir -p libs
-          if [ -f libs/ModelEngine.jar ]; then
-            echo "Using libs/ModelEngine.jar from the repository."
-          elif [ -n "$MODELENGINE_JAR_BASE64" ]; then
-            printf '%s' "$MODELENGINE_JAR_BASE64" | base64 --decode > libs/ModelEngine.jar
-            echo "Restored ModelEngine.jar from the MODELENGINE_JAR_BASE64 secret."
-          else
-            echo "::error::ModelEngine.jar is missing. Add it at libs/ModelEngine.jar or configure the MODELENGINE_JAR_BASE64 repository secret."
-            exit 1
-          fi
           test -s libs/ModelEngine.jar
 
-      - name: Build with Maven
-        run: mvn --batch-mode --no-transfer-progress clean package
+      - name: Build plugin
+        run: mvn -B clean package
 
-      - name: Upload plugin JAR
+      - name: Upload JAR
         uses: actions/upload-artifact@v4
         with:
-          name: DeSChristmasWeapons-${{ github.sha }}
+          name: DeSChristmasWeapons
           path: target/DeSChristmasWeapons-1.0.0.jar
           if-no-files-found: error
-          retention-days: 14
-          
