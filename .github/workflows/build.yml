@@ -19,6 +19,13 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
 
+      - name: Unpack project.zip if sources are zipped
+        run: |
+          if [ ! -f pom.xml ] && [ -f project.zip ]; then
+            unzip -o project.zip
+          fi
+          test -f pom.xml
+
       - name: Set up Java 25
         uses: actions/setup-java@v4
         with:
